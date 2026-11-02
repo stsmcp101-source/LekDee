@@ -26,3 +26,6 @@ export function mergeLaoDraws(rows) {
   if (added) LAO_DRAWS.sort((a, b) => a.date.localeCompare(b.date));
   return added;
 }
+
+// สแน็ปช็อตผลล่าสุดที่ฝังไว้ (ที่มา thaiorc.com เลขท้าย 4 ตัว) — ระบบดึงอัตโนมัติจะเพิ่มงวดใหม่ต่อจากนี้เอง
+mergeLaoDraws([{ lottery: 'lao', draw_date: '2026-10-30', p1: '3206' }]);

@@ -48,15 +48,15 @@ test('merge adds only unseen draws, handles 4-digit lao rows, keeps order', () =
   const t = HISTORICAL_DRAWS.length;
   const l = LAO_DRAWS.length;
   const rows = [
-    { lottery: 'thai', draw_date: '2026-11-01', p1: '123456', p2: '78' },
+    { lottery: 'thai', draw_date: '2026-11-16', p1: '123456', p2: '78' },
     { lottery: 'thai', draw_date: '2026-10-16', p1: '011781', p2: '48' }, // มีอยู่แล้ว
-    { lottery: 'lao', draw_date: '2026-10-30', p1: '6810' },
+    { lottery: 'lao', draw_date: '2026-11-03', p1: '6810' },
     { lottery: 'lao', draw_date: '2026-10-28', p1: '0618' }, // มีอยู่แล้ว
   ];
   assert.equal(mergeThaiDraws(rows), 1);
   assert.equal(mergeLaoDraws(rows), 1);
   assert.equal(HISTORICAL_DRAWS.length, t + 1);
-  assert.equal(HISTORICAL_DRAWS[0].date, '2026-11-01');
+  assert.equal(HISTORICAL_DRAWS[0].date, '2026-11-16');
   assert.equal(LAO_DRAWS.length, l + 1);
   const last = LAO_DRAWS.at(-1);
   assert.deepEqual([last.last2, last.last3, last.last4], ['10', '810', '6810']);

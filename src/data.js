@@ -72,12 +72,6 @@ export const HISTORICAL_DRAWS = [
   d('2025-10-16', '059696', '61', 4, 'waning', 10),
 ];
 
-export const QUICK_DRAWS = [
-  { label: '16 ต.ค. 69', iso: '2026-10-16', phase: 'waning', kham: 5, star: true },
-  { label: '1 ต.ค. 69', iso: '2026-10-01', phase: 'waning', kham: 5 },
-  { label: '16 ก.ย. 69', iso: '2026-09-16', phase: 'waxing', kham: 5 },
-  { label: '1 ก.ย. 69', iso: '2026-09-01', phase: 'waning', kham: 4 },
-];
 
 // ผลรางวัลจริงย้อนหลังอีก 95 งวด (ก่อน 16 ต.ค. 2568) ดึงจาก API ของสำนักงานสลากกินแบ่งรัฐบาล
 // รูปแบบ: วันที่,รางวัลที่ 1,เลขท้าย 2 ตัวล่าง — วัน/ข้างขึ้น-แรมคำนวณจากวันที่ (ค่าประมาณ)
@@ -107,3 +101,6 @@ export function mergeThaiDraws(rows) {
   if (added) HISTORICAL_DRAWS.sort((a, b) => b.date.localeCompare(a.date));
   return added;
 }
+
+// สแน็ปช็อตผลล่าสุดที่ฝังไว้ (ระบบดึงอัตโนมัติจะเพิ่มงวดใหม่ต่อจากนี้เอง)
+mergeThaiDraws([{ lottery: 'thai', draw_date: '2026-11-01', p1: '423224', p2: '85' }]);

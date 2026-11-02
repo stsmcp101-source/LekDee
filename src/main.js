@@ -1,5 +1,5 @@
 import './style.css';
-import { THAI_DAYS, TABLES_DATA, HISTORICAL_DRAWS, QUICK_DRAWS, mergeThaiDraws } from './data.js';
+import { THAI_DAYS, TABLES_DATA, HISTORICAL_DRAWS, mergeThaiDraws } from './data.js';
 import { calculateThaiLunar, formatThaiDate, moonIcon, parseISO, shortThaiDate, toISO } from './lunar.js';
 import { runEngine, runBacktest, tuneTrainTest, PAIR_COUNT_OPTIONS, DEFAULT_PAIR_COUNT } from './engine.js';
 import { LAO_DRAWS, mergeLaoDraws } from './lao-data.js';
@@ -10,7 +10,8 @@ import * as store from './store.js';
 /* ------------------------------------------------------------------ state */
 const state = {
   tab: 'dashboard',
-  date: parseISO('2026-10-16'),
+  date: parseISO(HISTORICAL_DRAWS[0].date),
+  dateTouched: false,
   phase: 'waning',
   kham: 5,
   manual: false,
@@ -115,8 +116,10 @@ function switchTab(id) {
 }
 
 /* ------------------------------------------------------------------ date handling */
-function applyDate(date, forced) {
+// auto = true เมื่อระบบเลือกงวดให้เอง (งวดล่าสุด) ไม่ใช่ผู้ใช้เลือก
+function applyDate(date, forced, auto = false) {
   state.date = date;
+  state.dateTouched = !auto;
   if (forced) {
     state.phase = forced.phase;
     state.kham = forced.kham;
@@ -136,6 +139,21 @@ function compute() {
 }
 
 /* ------------------------------------------------------------------ dashboard */
+const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+// ปุ่มงวดด่วน = 4 งวดล่าสุดของหวยไทย (อัปเดตตามข้อมูลที่ดึงมาเอง)
+function quickDraws() {
+  return HISTORICAL_DRAWS.slice(0, 4).map((d, i) => {
+    const dt = parseISO(d.date);
+    return { iso: d.date, phase: d.lunar, kham: d.kham, star: i === 0, label: `${dt.getDate()} ${SHORT_MONTHS[dt.getMonth()]} ${String((dt.getFullYear() + 543) % 100).padStart(2, '0')}` };
+  });
+}
+
+function selectLatestDraw() {
+  const d = HISTORICAL_DRAWS[0];
+  applyDate(parseISO(d.date), { phase: d.lunar, kham: d.kham }, true);
+}
+
 function digitCard(digit, r) {
   const p = r.probMap[digit];
   const high = p >= 11.5;
@@ -169,7 +187,7 @@ function renderDashboard() {
         <button data-act="today" class="px-2.5 py-1 text-xs rounded-lg bg-emerald-50 text-brand-emerald font-semibold border border-emerald-200">วันนี้</button>
       </div>
       <div class="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-        ${QUICK_DRAWS.map((q) => `<button data-quick="${q.iso}" class="shrink-0 px-2.5 py-1 text-xs rounded-lg border ${q.star ? 'bg-amber-50 text-brand-goldDark border-amber-300 font-semibold' : 'bg-surface-muted text-brand-slate border-surface-border'}">${q.star ? '★ ' : ''}${q.label}</button>`).join('')}
+        ${quickDraws().map((q) => `<button data-quick="${q.iso}" class="shrink-0 px-2.5 py-1 text-xs rounded-lg border ${q.star ? 'bg-amber-50 text-brand-goldDark border-amber-300 font-semibold' : 'bg-surface-muted text-brand-slate border-surface-border'}">${q.star ? '★ ' : ''}${q.label}</button>`).join('')}
       </div>
       <input type="date" id="dateInput" value="${iso}" class="w-full bg-surface-muted/60 border border-surface-borderDark rounded-xl px-4 py-2.5 font-medium focus:outline-none focus:border-brand-emerald focus:ring-2 focus:ring-emerald-100">
       <p class="text-xs text-brand-emerald font-semibold">${formatThaiDate(state.date)}</p>
@@ -727,7 +745,7 @@ document.addEventListener('click', async (e) => {
     return renderCheck();
   }
   if (d.quick) {
-    const q = QUICK_DRAWS.find((x) => x.iso === d.quick);
+    const q = quickDraws().find((x) => x.iso === d.quick);
     applyDate(parseISO(q.iso), { phase: q.phase, kham: q.kham });
     return toast(`เลือกงวด ${q.label}`);
   }
@@ -839,20 +857,43 @@ document.addEventListener('submit', (e) => {
   }
 });
 
-/* ------------------------------------------------------------------ boot */
-async function boot() {
-  renderNav();
-  applyDate(parseISO('2026-10-16'), { phase: 'waning', kham: 5 });
-  renderReference();
-  await store.initStore();
-  $('storageBadge').textContent = store.mode() === 'cloud' ? '☁ ซิงก์แล้ว' : '📱 ในเครื่อง';
-  await loadDraws();
+/* ------------------------------------------------------------------ auto-updated results */
+function renderDataStatus() {
+  const t = HISTORICAL_DRAWS[0]?.date;
+  const l = LAO_DRAWS[LAO_DRAWS.length - 1]?.date;
+  $('dataStatus').textContent = `ผลรางวัลล่าสุดในระบบ — หวยไทย ${t ? shortThaiDate(t) : '-'} · หวยลาว ${l ? shortThaiDate(l) : '-'} (ดึงอัตโนมัติ)`;
+}
+
+let lastRefresh = 0;
+// อ่านผลที่ระบบตั้งเวลาดึงมาเก็บไว้ (หวยไทย 18:00 / หวยลาว 22:00) แล้วรวมเข้าทุกหน้า
+async function refreshOfficial() {
+  lastRefresh = Date.now();
   const official = await store.listOfficialDraws();
+  const before = HISTORICAL_DRAWS[0].date;
   if (mergeThaiDraws(official) + mergeLaoDraws(official) > 0) {
+    if (!state.dateTouched && HISTORICAL_DRAWS[0].date !== before) selectLatestDraw();
     if (state.tab === 'backtest') renderBacktest();
     if (state.tab === 'lao') renderLao();
     if (state.tab === 'check') renderCheck();
   }
+  renderDataStatus();
+}
+
+// เปิดแอปค้างไว้/กลับมาที่แท็บ → โหลดผลใหม่โดยไม่ต้องรีเฟรช (ห่างกันอย่างน้อย 5 นาที)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastRefresh > 5 * 60 * 1000) refreshOfficial();
+});
+
+/* ------------------------------------------------------------------ boot */
+async function boot() {
+  renderNav();
+  selectLatestDraw();
+  renderDataStatus();
+  renderReference();
+  await store.initStore();
+  $('storageBadge').textContent = store.mode() === 'cloud' ? '☁ ซิงก์แล้ว' : '📱 ในเครื่อง';
+  await loadDraws();
+  await refreshOfficial();
   if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 boot();
