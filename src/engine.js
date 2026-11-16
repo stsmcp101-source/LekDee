@@ -15,7 +15,9 @@ export const DEFAULT_WEIGHTS = {
   crossBonus: 1.8,
 };
 
-export const PAIR_COUNT_OPTIONS = [8, 12, 17];
+// 99 = "ทั้งผัง": ใช้ทุกคู่ในกลุ่มเลขของวันนั้น (ครอบคลุมมากแต่ซื้อมาก)
+export const PAIR_COUNT_ALL = 99;
+export const PAIR_COUNT_OPTIONS = [8, 12, 17, PAIR_COUNT_ALL];
 export const DEFAULT_PAIR_COUNT = 8;
 
 /**

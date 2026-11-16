@@ -349,7 +349,7 @@ function pairCountPicker(lao = false) {
     <div class="flex items-center justify-between gap-2 text-xs">
       <span class="text-slate-500">จำนวนชุดเด่น</span>
       <div class="flex gap-1 bg-surface-muted p-1 rounded-lg border border-surface-border">
-        ${opts.map((n) => `<button ${attr}="${n}" class="px-3 py-1 rounded-md ${cur === n ? 'bg-surface-card text-brand-emerald font-semibold shadow-sm' : 'text-brand-slate'}">${n} คู่</button>`).join('')}
+        ${opts.map((n) => `<button ${attr}="${n}" class="px-3 py-1 rounded-md ${cur === n ? 'bg-surface-card text-brand-emerald font-semibold shadow-sm' : 'text-brand-slate'}">${n === 99 ? 'ทั้งผัง' : n + ' คู่'}</button>`).join('')}
       </div>
     </div>`;
 }
