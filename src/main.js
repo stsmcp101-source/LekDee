@@ -46,7 +46,7 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pct = (n, d = 1) => `${(n * 100).toFixed(d)}%`;
 
 const TABS = [
-  { id: 'dashboard', label: 'วิเคราะห์', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+  { id: 'dashboard', label: 'หวยไทย', icon: 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z' },
   { id: 'backtest', label: 'ย้อนหลัง', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
   { id: 'check', label: 'ตรวจผล', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
   { id: 'lao', label: 'หวยลาว', icon: 'M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9' },
@@ -745,7 +745,7 @@ async function loadHistory() {
     return;
   }
   if (!state.history.length) {
-    box.innerHTML = '<p class="text-center text-sm text-slate-400 py-10">ยังไม่มีการวิเคราะห์ที่บันทึกไว้<br>กด “บันทึก” ที่หน้าวิเคราะห์</p>';
+    box.innerHTML = '<p class="text-center text-sm text-slate-400 py-10">ยังไม่มีการวิเคราะห์ที่บันทึกไว้<br>กด “บันทึก” ที่หน้าหวยไทย</p>';
     return;
   }
   box.innerHTML = state.history.map((h) => `
