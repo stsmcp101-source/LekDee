@@ -21,6 +21,7 @@ const state = {
   btFilter: 'all',
   pairCount: readPairCount(),
   laoPairCount: 17,
+  laoDate: null, // null = งวดถัดไป
   checkKind: 'thai',
   checkIdx: 0,
   checkNum: '',
@@ -480,13 +481,49 @@ async function submitDraw(form) {
 }
 
 /* ------------------------------------------------------------------ lao pattana */
+// งวดที่เลือกดู: ค่าเริ่มต้น = งวดถัดไป (ยังไม่ออก) / เลือกวันย้อนหลังได้ — วิเคราะห์จากผลที่ออกก่อนวันนั้นเท่านั้น
+function laoSelection() {
+  const iso = state.laoDate || toISO(nextDrawDate());
+  return {
+    iso,
+    date: parseISO(iso),
+    hist: LAO_DRAWS.filter((d) => d.date < iso),
+    actual: LAO_DRAWS.find((d) => d.date === iso) || null,
+  };
+}
+
+function laoActualHTML(act, r) {
+  const rev = (s) => s[1] + s[0];
+  const core = new Set(r.corePairs.map((p) => p.pair));
+  const prot = new Set(r.protectionPairs.map((p) => p.pair));
+  const inSet = (set) => set.has(act.last2) || set.has(rev(act.last2));
+  const trio = r.trioSets.find((t) => t.code === [...act.last3].sort().join(''));
+  const chip = (ok, label) => `<span class="px-2 py-0.5 rounded-full text-[11px] border ${ok ? 'bg-emerald-50 text-brand-emerald border-emerald-200 font-semibold' : 'bg-slate-100 text-slate-400 border-slate-200'}">${label} ${ok ? '✓' : '✗'}</span>`;
+  return `
+    <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <div><span class="text-[11px] text-brand-goldDark font-semibold block">ผลจริงของงวดนี้ · ${shortThaiDate(act.date)}</span>
+          <span class="font-mono text-xl font-black tracking-widest">${act.n6.slice(0, -3)}<span class="text-brand-emerald">${act.n6.slice(-3)}</span></span></div>
+        <div class="text-right text-[11px] text-slate-500">3 ตัวท้าย <b class="font-mono text-brand-navy">${act.last3}</b><br>2 ตัวท้าย <b class="font-mono text-brand-emerald">${act.last2}</b></div>
+      </div>
+      <div class="flex flex-wrap gap-1.5">${chip(inSet(core), 'ชุดเด่น 2 ตัว')}${chip(inSet(prot), 'ชุดกัน')}${chip(Boolean(trio), 'ชุด 3 ตัว')}</div>
+    </div>`;
+}
+
 function renderLao() {
-  const next = nextDrawDate();
-  const r = runLaoEngine(LAO_DRAWS, next.getDay(), { pairCount: state.laoPairCount });
+  const sel = laoSelection();
+  const next = sel.date;
+  const r = runLaoEngine(sel.hist, next.getDay(), { pairCount: state.laoPairCount });
   const bt = runLaoBacktest(LAO_DRAWS, { pairCount: state.laoPairCount });
   const hitMap = new Map(bt.rows.map((x) => [x.draw.date, x]));
-  const first = LAO_DRAWS[0].date;
+  const first = sel.hist.length ? sel.hist[0].date : null;
   const last = LAO_DRAWS[LAO_DRAWS.length - 1];
+  const histLast = sel.hist[sel.hist.length - 1];
+  const nextIso = toISO(nextDrawDate());
+  const quick = [{ iso: nextIso, label: 'งวดถัดไป', star: true }, ...[...LAO_DRAWS].reverse().slice(0, 4).map((d) => {
+    const dt = parseISO(d.date);
+    return { iso: d.date, label: `${dt.getDate()} ${SHORT_MONTHS[dt.getMonth()]}` };
+  })];
   const high = r.sortedDigits.slice(0, 3);
   const kpi = (title, val, sub, base) => `
     <div class="bg-surface-card border border-surface-border rounded-2xl p-3.5 shadow-card">
@@ -503,17 +540,19 @@ function renderLao() {
           <h2 class="text-sm font-bold flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-red-500"></span>หวยลาวพัฒนา</h2>
           <p class="text-[11px] text-brand-slate">ออกรางวัลจันทร์–ศุกร์ เวลา 20.00 น. · เลขรางวัล 6 ตัว ใช้ 2–3 ตัวท้ายตรวจ</p>
         </div>
-        <div class="text-right shrink-0">
-          <span class="text-[10px] text-slate-400 block">งวดถัดไป</span>
-          <span class="text-xs font-bold text-brand-emerald">${formatThaiDate(next)}</span>
-        </div>
       </div>
-      <div class="p-3 rounded-xl bg-surface-muted/60 border border-surface-border flex items-center justify-between gap-3">
+      <div class="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+        ${quick.map((q) => `<button data-laoquick="${q.iso}" class="shrink-0 px-2.5 py-1 text-xs rounded-lg border ${q.iso === sel.iso ? 'bg-red-600 text-white border-red-600 font-semibold' : 'bg-surface-muted text-brand-slate border-surface-border'}">${q.star ? '★ ' : ''}${q.label}</button>`).join('')}
+      </div>
+      <input type="date" id="laoDateInput" value="${sel.iso}" class="w-full bg-surface-muted/60 border border-surface-borderDark rounded-xl px-4 py-2.5 font-medium focus:outline-none focus:border-red-500">
+      <p class="text-xs text-red-700 font-semibold">${formatThaiDate(next)}${sel.actual ? ' · มีผลจริงแล้ว' : sel.iso < last.date ? ' · ไม่ใช่วันออกรางวัลหวยลาว' : ' · ยังไม่ออกรางวัล'}</p>
+      ${next.getDay() === 0 || next.getDay() === 6 ? '<p class="text-[11px] text-amber-600">หวยลาวพัฒนาไม่ออกรางวัลวันเสาร์–อาทิตย์ (ผลวิเคราะห์ใช้ตารางกำลังวันของวันที่เลือก)</p>' : ''}
+      ${sel.actual ? laoActualHTML(sel.actual, r) : `<div class="p-3 rounded-xl bg-surface-muted/60 border border-surface-border flex items-center justify-between gap-3">
         <div><span class="text-[11px] text-brand-slate block">ผลล่าสุด · ${shortThaiDate(last.date)}</span>
           <span class="font-mono text-xl font-black tracking-widest">${last.n6.slice(0, -3)}<span class="text-brand-emerald">${last.n6.slice(-3)}</span></span></div>
         <div class="text-right text-[11px] text-slate-500">3 ตัวท้าย <b class="font-mono text-brand-navy">${last.last3}</b><br>2 ตัวท้าย <b class="font-mono text-brand-emerald">${last.last2}</b></div>
-      </div>
-      <p class="text-[11px] text-slate-500">วิเคราะห์จากสถิติเลข ${LAO_DRAWS.length} งวดล่าสุด (${shortThaiDate(first)}–${shortThaiDate(last.date)}) ร่วมกับตารางกำลังวันเล็กน้อย</p>
+      </div>`}
+      <p class="text-[11px] text-slate-500">${sel.hist.length ? `วิเคราะห์จากสถิติเลข ${sel.hist.length} งวดก่อนวันที่เลือก (${shortThaiDate(first)}–${shortThaiDate(histLast.date)}) ร่วมกับตารางกำลังวันเล็กน้อย` : 'ไม่มีผลก่อนหน้าวันที่เลือกในระบบ จึงใช้ตารางกำลังวันอย่างเดียว'}${sel.hist.length && sel.hist.length < 30 ? ' · ข้อมูลน้อยกว่า 30 งวด ผลวิเคราะห์ยังไม่น่าเชื่อถือ' : ''}</p>
     </section>
 
     <section class="bg-surface-card border border-surface-border rounded-2xl p-4 shadow-card space-y-3">
@@ -755,7 +794,8 @@ document.addEventListener('click', async (e) => {
     return compute();
   }
   if (d.copy === 'lao-core' || d.copy === 'lao-trio') {
-    const lr = runLaoEngine(LAO_DRAWS, nextDrawDate().getDay(), { pairCount: state.laoPairCount });
+    const ls = laoSelection();
+    const lr = runLaoEngine(ls.hist, ls.date.getDay(), { pairCount: state.laoPairCount });
     const list = d.copy === 'lao-core' ? lr.corePairs.map((p) => p.pair) : lr.trioSets.map((x) => x.code);
     await copyText(list.join(', '));
     return toast('คัดลอกแล้ว: ' + list.join(', '));
@@ -769,6 +809,10 @@ document.addEventListener('click', async (e) => {
     };
     await copyText(map[d.copy].join(', '));
     return toast('คัดลอกแล้ว: ' + map[d.copy].join(', '));
+  }
+  if (d.laoquick) {
+    state.laoDate = d.laoquick === toISO(nextDrawDate()) ? null : d.laoquick;
+    return renderLao();
   }
   if (d.laopaircount) {
     state.laoPairCount = Number(d.laopaircount);
@@ -832,6 +876,10 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('change', (e) => {
   if (e.target.id === 'dateInput' && e.target.value) applyDate(parseISO(e.target.value));
+  if (e.target.id === 'laoDateInput' && e.target.value) {
+    state.laoDate = e.target.value === toISO(nextDrawDate()) ? null : e.target.value;
+    return renderLao();
+  }
   if (e.target.id === 'checkDraw') {
     state.checkIdx = Number(e.target.value);
     return renderCheck();
